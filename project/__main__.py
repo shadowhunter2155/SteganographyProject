@@ -1,5 +1,8 @@
-import project.lsb as lsb
+import project.utils as utils
 src = "project/test_image/"
+text = "The quick brown fox jumps over the lazy dog. 這是一個測試。"
+input_img = "image2.bmp"
+output_img = "out.bmp"
 
-lsb.encode(src + "image1.png", "this is a test. 這是一個測試。", src + "out.png")
-print(lsb.decode(src + "out.png"))
+utils.LSB.encode(src + input_img, text, src + output_img)
+print(utils.LSB.decode(src + output_img))
