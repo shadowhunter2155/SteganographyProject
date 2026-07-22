@@ -1,14 +1,16 @@
 import cv2
 
-def str_to_bin(str):
-	return ''.join(format(byte, '08b') for byte in str.encode('utf-8'))
+def str_to_bin(text):
+	return ''.join(format(byte, '08b') for byte in text.encode('utf-8'))
 
-def bin_to_str(bin):
-	byte_list = [int(bin[i:i+8], 2) for i in range(0, len(bin), 8)]
+def bin_to_str(binary):
+	byte_list = [int(binary[i:i+8], 2) for i in range(0, len(binary), 8)]
 	return bytes(byte_list).decode('utf-8')
 
 def encode(img_path: str, text: str, output_path: str):
 	img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+	if img is None:
+		raise FileNotFoundError(img_path)
 	msg = str_to_bin(text)
 	length = format(len(msg), '032b')
 	data = length + msg
@@ -28,6 +30,8 @@ def encode(img_path: str, text: str, output_path: str):
 
 def decode(img_path: str):
 	img = cv2.imread(img_path)
+	if img is None:
+		raise FileNotFoundError(img_path)
 	bits = ""
 	for row in img:
 		for pixel in row:
