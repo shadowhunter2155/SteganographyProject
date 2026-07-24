@@ -1,76 +1,56 @@
-import cv2
+import numpy as np
 
-def str_to_bin(text) -> str:
-	return ''.join(format(byte, '08b') for byte in text.encode('utf-8'))
-def bin_to_str(binary) -> str:
-	byte_list = [int(binary[i:i+8], 2) for i in range(0, len(binary), 8)]
-	return bytes(byte_list).decode('utf-8')
+# text <-> bytes
+def pack_message(text: str) -> bytes:
+	data = text.encode("utf-8")
+	length = len(data).to_bytes(4, "big")
+	return length + data
 
-def binary_to_m_ary(bin_str: str, m: int) -> list[int]:
-	if not bin_str:
-		return []
-	dec_value = int(bin_str, 2) # to decimal
-	if dec_value == 0:
-		return [0]
-	# m-ary
-	m_ary_digits = []
-	while dec_value > 0:
-		m_ary_digits.append(dec_value % m)
-		dec_value //= m
-	m_ary_digits.reverse()
-	return m_ary_digits
+def unpack_message(payload: bytes) -> str:
+	length = int.from_bytes(payload[:4], "big")
+	return payload[4:4+length].decode("utf-8")
 
 
+# bytes <-> bitstream
+def bytes_to_bin(data: bytes) -> str:
+	return ''.join(format(b, '08b') for b in data)
 
-# Least Significant Bit
-class LSB:
-	def encode(img_path: str, output_path: str,  text: str):
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
-		if img is None:
-			raise FileNotFoundError(img_path)
-		flat_img = img.ravel() # flatten
-		# calculate size
-		msg = str_to_bin(text)
-		length = format(len(msg), '032b')
-		data = length + msg
-		# check if too large
-		if len(data) > flat_img.size:
-			raise ValueError("Message too large.")
-		# start embedding
-		
-		for i in range(len(data)):
-			flat_img[i] = (flat_img[i] & 0xFE) | int(data[i])
-		cv2.imwrite(output_path, img)
-		return
+def bin_to_bytes(binary: str) -> bytes:
+	return bytes(int(binary[i:i+8], 2) for i in range(0, len(binary), 8))
 
-	def decode(img_path: str):
-		img = cv2.imread(img_path)
-		if img is None:
-			raise FileNotFoundError(img_path)
-		flat_img = img.ravel() & 1 # flatten
-		# calculate size
-		msg_len = int("".join(map(str, flat_img[:32])), 2) # the first 32 bits for length
-		# check if too large
-		if msg_len > flat_img.size - 32: 
-			raise ValueError("Invalid message length.")
-		# start extracting
-		message_bits = "".join(map(str, flat_img[32:32+msg_len]))
-		return bin_to_str(message_bits)
 
-# Exploiting Modiﬁcation Direction
-class EMD:
-	def encode(img_path: str, output_path: str, text: str, n=2):
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
-		if img is None:
-			raise FileNotFoundError(img_path)
-		flat_img = img.ravel() # flatten
-		text_bin = str_to_bin(text)
-		text_digits = binary_to_m_ary(text_bin, 2*n+1)
-		
-		return
+# bitstream <-> m-ary digits
+def bits_to_digits(bitstream: str, m: int, L: int, K: int) -> list[int]:
+	if not bitstream: # empty
+		return [] 
+	digits = []
+	for i in range(0, len(bitstream), L):
+		chunk = bitstream[i:i+L]
+		chunk = chunk.ljust(L, '0')
+		dec_value = int(chunk, 2)
+		m_digit = []
+		while dec_value > 0:
+			m_digit.append(dec_value % m)
+			dec_value //= m
+		m_digit.reverse()
+		m_digit = [0] * (K - len(m_digit)) + m_digit
+		digits.append(m_digit)
+	return np.array(digits).flatten()
 
-	def decode(img_path: str):
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
-		if img is None:
-			raise FileNotFoundError(img_path)
-		return
+def digits_to_bits(digits: list[int], m: int, L: int, K: int) -> str:
+    bitstream = ""
+    for i in range(0, len(digits), K):
+        group = digits[i:i+K]
+        value = 0
+        for d in group:
+            value = value * m + d
+        bitstream += format(value, f'0{L}b')
+    return bitstream
+
+
+# extraction function to calculate f value
+def extraction_function(pixels: list[int], n: int):
+	f = 0
+	for i in range(n):
+		f = f + int(pixels[i]) * (i + 1)
+	return f % (2*n+1)

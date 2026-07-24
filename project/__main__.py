@@ -1,11 +1,11 @@
-import project.utils as utils
+import project.stego as stego
 src = "project/test_image/"
 text = "The quick brown fox jumps over the lazy dog. 機會稍縱即逝。機會稍縱即逝。機會稍縱即逝。"
-input_img = "image2.bmp"
-output_img = "out.bmp"
+input_img = "test-image-500x500.png"
+output_img = "out.png"
 
-utils.LSB.encode(src+input_img, src+output_img, text)
-print(utils.LSB.decode(src+output_img))
+# stego.LSB.encode(src+input_img, src+output_img, text)
+# print(stego.LSB.decode(src+output_img))
 
-# utils.EMD.encode(src+input_img, src+output_img, text)
-# print(utils.EMD.decode(src+output_img))
+stego.EMD.encode(src+input_img, src+output_img, text)
+print(stego.EMD.decode(src+output_img))
