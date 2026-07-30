@@ -54,3 +54,38 @@ def extraction_function(pixels: list[int], n: int):
 	for i in range(n):
 		f = f + int(pixels[i]) * (i + 1)
 	return f % (2*n+1)
+
+
+#init the table for emd-2
+from itertools import product
+def prepare_EMD2_table(n):
+	table = {}
+	basis = []
+	w = 0
+	if n < 3:
+		basis = [1, 3]
+		w = 4
+	else:
+		basis = [get_sequence(i) for i in range(1, n + 1)]
+		w = 8 + 5 * (n-3)
+	
+	for coeff in product([0, 1, -1], repeat=n):
+		nonzero_count = sum(c != 0 for c in coeff)
+		if nonzero_count > 2:
+			continue
+		value = sum(c * b for c, b in zip(coeff, basis)) % (2*w+1)
+		if value not in table:
+			table[value] = coeff
+		else:
+			existing_count = sum(c != 0 for c in table[value])
+			if nonzero_count < existing_count:
+				table[value] = coeff
+	print(table)
+
+def get_sequence(n):
+	if n == 1:
+		return 1
+	elif n == 2:
+		return 2
+	elif n >= 3:
+		return 6 + 5 * (n - 3)
