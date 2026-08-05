@@ -34,6 +34,9 @@ class LSB:
 		return utils.unpack_message(payload)
 
 # Exploiting Modiﬁcation Direction
+# n: how many pixels it take in a group
+# L: how many bits the secret message (binary stream) being segmented into
+# K: how many digits inside the (2n + 1)-ary notational system
 class EMD:
 	def encode(img_path: str, output_path: str, text: str, n=2, K=2):
 		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
@@ -87,3 +90,13 @@ class EMD:
 		bitstream = utils.digits_to_bits(digits, 2*n+1, L, K)
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
+
+# Improved Exploiting Modiﬁcation Direction
+class EMD2:
+	def encode(img_path: str, output_path: str, text: str, n=3, K=2):
+		table = utils.prepare_EMD2_table(n)
+		print(table)
+		return
+
+	def decode(img_path: str, n=3, K=2):
+		return

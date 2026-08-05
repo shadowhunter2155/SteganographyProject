@@ -7,5 +7,8 @@ output_img = "out.png"
 # stego.LSB.encode(src+input_img, src+output_img, text)
 # print(stego.LSB.decode(src+output_img))
 
-stego.EMD.encode(src+input_img, src+output_img, text)
-print(stego.EMD.decode(src+output_img))
+# stego.EMD.encode(src+input_img, src+output_img, text)
+# print(stego.EMD.decode(src+output_img))
+
+stego.EMD2.encode(src+input_img, src+output_img, text)
+print(stego.EMD2.decode(src+output_img))
