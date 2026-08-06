@@ -1,7 +1,7 @@
 import project.stego as stego
 src = "project/test_image/"
 text = "The quick brown fox jumps over the lazy dog. 機會稍縱即逝。機會稍縱即逝。機會稍縱即逝。"
-input_img = "test-image-500x500.png"
+input_img = "image2.png"
 output_img = "out.png"
 
 # stego.LSB.encode(src+input_img, src+output_img, text)

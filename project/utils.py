@@ -38,46 +38,11 @@ def bits_to_digits(bitstream: str, m: int, L: int, K: int) -> list[int]:
 	return np.array(digits).flatten()
 
 def digits_to_bits(digits: list[int], m: int, L: int, K: int) -> str:
-    bitstream = ""
-    for i in range(0, len(digits), K):
-        group = digits[i:i+K]
-        value = 0
-        for d in group:
-            value = value * m + d
-        bitstream += format(value, f'0{L}b')
-    return bitstream
-
-
-# extraction function to calculate f value
-def extraction_function(pixels: list[int], n: int):
-	f = 0
-	for i in range(n):
-		f = f + int(pixels[i]) * (i + 1)
-	return f % (2*n+1)
-
-
-#init the table for emd-2
-from itertools import product
-def prepare_EMD2_table(n) -> dict:
-	table = {}
-	basis = []
-	w = 0
-	if n < 3:
-		basis = [1, 3]
-		w = 4
-	else:
-		basis = [6 + 5 * (i-3) if i > 2 else i for i in range(1, n + 1)]
-		w = 8 + 5 * (n-3)
-	
-	for coeff in product([0, 1, -1], repeat=n):
-		nonzero_count = sum(c != 0 for c in coeff)
-		if nonzero_count > 2:
-			continue
-		value = sum(c*b for c, b in zip(coeff, basis)) % (2*w+1)
-		if value not in table:
-			table[value] = coeff
-		else:
-			existing_count = sum(c != 0 for c in table[value])
-			if nonzero_count < existing_count:
-				table[value] = coeff
-	return table
+	bitstream = ""
+	for i in range(0, len(digits), K):
+		group = digits[i:i+K]
+		value = 0
+		for d in group:
+			value = value * m + d
+		bitstream += format(value, f'0{L}b')
+	return bitstream
