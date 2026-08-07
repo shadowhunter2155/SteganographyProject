@@ -7,8 +7,11 @@ output_img = "out.png"
 # stego.LSB.encode(src+input_img, src+output_img, text)
 # print(stego.LSB.decode(src+output_img))
 
-# stego.EMD.encode(src+input_img, src+output_img, text)
-# print(stego.EMD.decode(src+output_img))
+# test = stego.EMD(n=3, K=2)
+# test = stego.EMD2(3, 2)
+test = stego.TwoEMD([2, 3], 2)
 
-stego.EMD2.encode(src+input_img, src+output_img, text)
-print(stego.EMD2.decode(src+output_img))
+test.encode(src+input_img, src+output_img, text)
+print(test.decode(src+output_img))
+
+# print(stego.EMD.EMD_enbed(n=4, pixels=[137, 139, 0, 140], d=0))
