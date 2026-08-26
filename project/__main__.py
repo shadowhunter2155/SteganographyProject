@@ -1,6 +1,6 @@
 import project.stego as stego
 src = "project/test_image/"
-text = "The quick brown fox jumps over the lazy dog. 機會稍縱即逝。機會稍縱即逝。機會稍縱即逝。"
+text = "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. 機會稍縱即逝。機會稍縱即逝。機會稍縱即逝。"
 input_img = "image2.png"
 output_img = "out.png"
 
@@ -9,9 +9,8 @@ output_img = "out.png"
 
 # test = stego.EMD(n=3, K=2)
 # test = stego.EMD2(3, 2)
-test = stego.TwoEMD([2, 3], 2)
+# test = stego.TwoEMD([2, 3], 2)
+test = stego.TurtleShell()
 
 test.encode(src+input_img, src+output_img, text)
 print(test.decode(src+output_img))
-
-# print(stego.EMD.EMD_enbed(n=4, pixels=[137, 139, 0, 140], d=0))

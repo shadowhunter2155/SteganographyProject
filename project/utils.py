@@ -20,7 +20,8 @@ def bin_to_bytes(binary: str) -> bytes:
 
 
 # bitstream <-> m-ary digits
-def bits_to_digits(bitstream: str, m: int, L: int, K: int) -> list[int]:
+# L bits; K digits
+def bits_to_digits(bitstream: str, base: int, L: int, K: int) -> list[int]:
 	if not bitstream: # empty
 		return [] 
 	digits = []
@@ -30,8 +31,8 @@ def bits_to_digits(bitstream: str, m: int, L: int, K: int) -> list[int]:
 		dec_value = int(chunk, 2)
 		m_digit = []
 		while dec_value > 0:
-			m_digit.append(dec_value % m)
-			dec_value //= m
+			m_digit.append(dec_value % base)
+			dec_value //= base
 		m_digit.reverse()
 		m_digit = [0] * (K - len(m_digit)) + m_digit
 		digits.append(m_digit)
