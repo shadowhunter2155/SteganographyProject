@@ -177,24 +177,6 @@ class EMD2:
 			coeff = table[(d-f) % (2*W+1)]
 			for p, c in enumerate(coeff):
 				pixels[p]+=c
-			# if d != f:
-			# 	s = (d-f) % (2*n+1)
-			# 	if s <= n:
-			# 		p = flat_img[img_idx + s - 1]
-			# 		if p == 255: # check is able to add 1
-			# 			flat_img[img_idx + s - 1] -= 1
-			# 			i-=1
-			# 			continue
-			# 		else:
-			# 			flat_img[img_idx + s - 1] += 1
-			# 	else:
-			# 		p = flat_img[img_idx + 2*n - s]
-			# 		if p == 0:
-			# 			flat_img[img_idx + 2*n - s] += 1
-			# 			i-=1
-			# 			continue
-			# 		else:
-			# 			flat_img[img_idx + 2*n - s] -= 1
 			flat_img[img_idx : img_idx+n] = pixels.astype(np.uint8)
 			img_idx += n
 		cv2.imwrite(output_path, img)
@@ -353,5 +335,81 @@ class TurtleShell:
 			f = self.table[pixels[0]][pixels[1]]
 			digits.append(f)
 		bitstream = utils.digits_to_bits(digits, 8, 3, 1)
+		payload = utils.bin_to_bytes(bitstream)
+		return utils.unpack_message(payload)
+
+# GEMD
+class GEMD:
+	def __init__(self, n: int, K: int):
+		self.n = n
+		self.K = K
+		self.L = math.floor(K * math.log2(2*n+1))
+		return
+
+	# extraction function to calculate f value
+	def extraction_function(pixels: list[int], n: int) -> int:
+		f = 0
+		for i in range(n):
+			f = f + int(pixels[i]) * (2^i - 1)
+		return f % (2^(n+1))
+
+	def GEMD_embed(n: int, pixels: list[int], d: int) -> list[int]:
+		f = EMD.extraction_function(pixels, n)
+		if d != f:
+			s = (d-f) % (2*n+1)
+			if s <= n:
+				p = pixels[s - 1]
+				if p == 255: # check is able to add 1
+					pixels[s - 1] -= 1
+					pixels = EMD.EMD_enbed(n, pixels, d)
+				else:
+					pixels[s - 1] += 1
+			else:
+				p = pixels[2*n - s]
+				if p == 0: # check is able to minus 1
+					pixels[2*n - s] += 1
+					pixels = EMD.EMD_enbed(n, pixels, d)
+				else:
+					pixels[2*n - s] -= 1
+		return pixels
+
+	def encode(self, img_path: str, output_path: str, text: str):
+		n = self.n
+		K = self.K
+		L = self.L
+		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		if img is None:
+			raise FileNotFoundError(img_path)
+		flat_img = img.ravel() # flatten
+		payload = utils.pack_message(text) # prepare data
+		data = utils.bytes_to_bin(payload)
+		digits = utils.bits_to_digits(data, 2*n+1, L, K)
+		if len(digits) * n > len(flat_img): # check if too large
+			raise ValueError("Message too large.")
+		img_idx = 0
+		for i in range(len(digits)):
+			d = digits[i]
+			pixels = flat_img[img_idx : img_idx+n]
+			flat_img[img_idx : img_idx+n] = GEMD.GEMD_embed(n, pixels, d)
+			img_idx += n
+		cv2.imwrite(output_path, img)
+		return
+
+	def decode(self, img_path: str):
+		n = self.n
+		K = self.K
+		L = self.L
+		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		if img is None:
+			raise FileNotFoundError(img_path)
+		flat_img = img.ravel() # flatten
+		digits = []
+		for i in range(0, len(flat_img), n):
+			pixels = flat_img[i:i+n]
+			if len(pixels) < n:
+				break
+			f = EMD.extraction_function(pixels, n)
+			digits.append(f)
+		bitstream = utils.digits_to_bits(digits, 2*n+1, L, K)
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
