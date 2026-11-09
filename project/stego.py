@@ -148,19 +148,19 @@ class EMD2:
 		return table
 
 	# extraction function to calculate f value
-	def extraction_function(self, pixels: list[int], basis: dict, n: int):
+	def extraction_function(self, pixels: list[int], n: int):
 		f = 0
 		for i in range(n):
-			f = f + int(pixels[i]) * basis[i]
+			f = f + int(pixels[i]) * self.basis[i]
 		return f % (2*self.W+1)
 
 	def EMD_2_embed(self, n: int, pixels: list[int], d: int) -> list[int]:
 		pixels = pixels.astype(np.int16)
-		f = EMD2.extraction_function(self, pixels, self.basis, n)
+		f = self.extraction_function(pixels, n)
 		coeff = self.table[(d-f) % (2*self.W+1)]
 		new_pixels = pixels + np.array(coeff)
 		if np.any(new_pixels < 0) or np.any(new_pixels > 255):
-			return EMD2.EMD_2_embed(self, n, pixels - np.array(coeff), d)
+			return self.EMD_2_embed(n, pixels - np.array(coeff), d)
 		return new_pixels.astype(np.uint8)
 
 	def encode(self, img_path: str, output_path: str, text: str):
@@ -182,7 +182,7 @@ class EMD2:
 		for i in range(len(digits)):
 			d = digits[i]
 			pixels = flat_img[img_idx : img_idx+n]
-			flat_img[img_idx : img_idx+n] = EMD2.EMD_2_embed(self, n, pixels, d)
+			flat_img[img_idx : img_idx+n] = self.EMD_2_embed(n, pixels, d)
 			img_idx += n
 		cv2.imwrite(output_path, img)
 		return
@@ -196,13 +196,12 @@ class EMD2:
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
-		basis = self.get_basis()
 		digits = []
 		for i in range(0, len(flat_img), n):
 			pixels = flat_img[i:i+n]
 			if len(pixels) < n:
 				break
-			f = EMD2.extraction_function(self, pixels, basis, n)
+			f = self.extraction_function(pixels, n)
 			digits.append(f)
 		bitstream = utils.digits_to_bits(digits, 2*W+1, L, K)
 		payload = utils.bin_to_bytes(bitstream)
@@ -350,41 +349,95 @@ class TurtleShell:
 
 #  N-Dimensional Mini-Sudoku Matrix
 class NMSM:
-	def __init__(self, n: int, seed: int):
+	DELTA = [
+		[0, -1, -2, 1],
+		[-2, 1, 0, -1]
+	]
+
+	def __init__(self, n: int, seed=42):
 		self.n = n
-		self.seed = seed
+		self.rng = np.random.default_rng(seed)
 		self.M = self.prepare_matrix()
 
 	def prepare_matrix(self):
-		pass
+		matrix = np.zeros((16,) * self.n, dtype=np.uint32)
+		for anchor in product(range(0, 16, 2), repeat=self.n):
+			values = self.rng.permutation(2**self.n)
+			slices = tuple(slice(x, x + 2) for x in anchor)
+			matrix[slices] = values.reshape((2,) * self.n)
+		return matrix
 
-	def find_target_position(self, block, target):
-		pass
+	# Extract LSB
+	def lookup(self, pixels: list[int]) -> int:
+		index = tuple(p % 16 for p in pixels)
+		return self.M[index]
 	
-	def range_locator(this, p: int, d: int) -> list[int]:
-		DELTA = [
-			[0, -1, -2, 1],
-			[-2, 1, 0, -1]
-		]
+	def range_locator(self, p: int, d: int) -> list[int]:
+		p = np.int16(p)
 		if p == 0:
 			start = 0 if d == 0 else 2
 		elif p == 255:
 			start = 252 if d == 0 else 254
 		else:
-			start = p + this.DELTA[d][p % 4]
+			start = p + self.DELTA[d][p % 4]
 		return [start, start + 1]
 
-	def NMSM_embed(self, pixels, secret_bits):
-		pass
+	def NMSM_embed(self, pixels: list[int], secret_digit: int) -> list[int]:
+		pixels = pixels.astype(np.int16)
+		# MSB and LSB
+		s_M = secret_digit >> self.n
+		s_L = secret_digit & ((1 << self.n) - 1)
+		ranges = [
+			self.range_locator(pixels[i], (s_M >> i) & 1)
+			for i in range(self.n)
+		]
+		for candidate in product(*ranges):
+			if self.lookup(candidate) == s_L:
+				return np.array(candidate, dtype=np.uint8)
+		raise RuntimeError("No matching element found.")
 
-	def extract(self, pixels):
-		pass
+	def extract(self, pixels: list[int]) -> int:
+		pixels = pixels.astype(np.int16)
+		s_L = self.lookup(pixels)
+		s_M = sum(
+			(((p % 4) // 2) << i)
+			for i, p in enumerate(pixels)
+		)
+		return (s_M << self.n) | s_L
 
 	def encode(self, img_path, output_path, text):
-		pass
+		n = self.n
+		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		if img is None:
+			raise FileNotFoundError(img_path)
+		flat_img = img.ravel() # flatten
+		payload = utils.pack_message(text) # prepare data
+		data = utils.bytes_to_bin(payload)
+		digits = utils.bits_to_digits(data, 4**n, 2*n, 1)
+		if len(digits) > len(flat_img) // n: # check if too large
+			raise ValueError("Message too large.")
+		img_idx = 0
+		for d in digits:
+			pixels = flat_img[img_idx : img_idx+n]
+			flat_img[img_idx : img_idx+n] = self.NMSM_embed(pixels, d)
+			img_idx += n
+		cv2.imwrite(output_path, img)
+		return
 
 	def decode(self, img_path):
-		pass
+		n = self.n
+		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		if img is None:
+			raise FileNotFoundError(img_path)
+		flat_img = img.ravel() # flatten
+		digits = []
+		for i in range(0, len(flat_img)-n+1, n):
+			pixels = flat_img[i:i+n]
+			f = self.extract(pixels)
+			digits.append(f)
+		bitstream = utils.digits_to_bits(digits, 4**n, 2*n, 1)
+		payload = utils.bin_to_bytes(bitstream)
+		return utils.unpack_message(payload)
 
 # Extended Squared Magic Matrix
 class ESMM:
