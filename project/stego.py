@@ -442,6 +442,19 @@ class NMSM:
 # Extended Squared Magic Matrix
 class ESMM:
 	def __init__(self):
+		self.table = ESMM.prepare_matrix()
+		return
+
+	def prepare_matrix():
+		r = np.arange(256)[:, None] % 9
+		c = np.arange(256)[None, :] % 9
+		base = (r // 3 * 3 + c // 3) * 9
+		matrix = base + r % 3 * 3 + c % 3
+		return matrix
+
+	def encode(self, img_path, output_path, text):
+		return
+	def decode(self, img_path):
 		return
 
 # Generalized EMD

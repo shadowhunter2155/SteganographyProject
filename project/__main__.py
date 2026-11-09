@@ -9,7 +9,8 @@ output_img = "out.png"
 # test = stego.EMD2(3, 2)
 # test = stego.TwoEMD([2, 3], 2)
 # test = stego.TurtleShell()
-test = stego.NMSM(n=4)
+# test = stego.NMSM(n=4)
+test = stego.ESMM()
 
 test.encode(src+input_img, src+output_img, text)
 print(test.decode(src+output_img))
