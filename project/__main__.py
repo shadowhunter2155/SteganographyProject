@@ -4,9 +4,7 @@ text = "The quick brown fox jumps over the lazy dog. The quick brown fox jumps o
 input_img = "image2.png"
 output_img = "out.png"
 
-# stego.LSB.encode(src+input_img, src+output_img, text)
-# print(stego.LSB.decode(src+output_img))
-
+# test = stego.LSB
 # test = stego.EMD(n=3, K=2)
 # test = stego.EMD2(3, 2)
 # test = stego.TwoEMD([2, 3], 2)

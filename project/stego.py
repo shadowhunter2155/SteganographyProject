@@ -54,9 +54,10 @@ class EMD:
 		return f % (2*n+1)
 	
 	def EMD_embed(n: int, pixels: list[int], d: int) -> list[int]:
+		pixels = pixels.astype(np.int16)
 		f = EMD.extraction_function(pixels, n)
 		if d == f:
-			return pixels
+			return pixels.astype(np.uint8)
 		s = (d-f) % (2*n+1)
 		if s <= n:
 			idx = s - 1
@@ -68,7 +69,7 @@ class EMD:
 			pixels[idx] -= delta
 			return EMD.EMD_embed(n, pixels, d)
 		pixels[idx] += delta
-		return pixels
+		return pixels.astype(np.uint8)
 
 	def encode(self, img_path: str, output_path: str, text: str):
 		n = self.n
@@ -114,11 +115,15 @@ class EMD:
 # Improved Exploiting Modiﬁcation Direction
 class EMD2:
 	def __init__(self, n: int, K: int):
-			self.n = n
-			self.K = K
-			self.L = math.floor(K * math.log2(2*n+1))
-			self.W = 4 if n < 3 else 8 + 5 * (n-3)
-			return
+		if n < 2:
+			raise ValueError("EMD-2 requires n >= 2.")
+		self.n = n
+		self.K = K
+		self.L = math.floor(K * math.log2(2*n+1))
+		self.W = 4 if n < 3 else 8 + 5 * (n-3)
+		self.basis = self.get_basis()
+		self.table = self.prepare_EMD2_table()
+		return
 	
 	def get_basis(self):
 		if self.n == 2:
@@ -143,16 +148,20 @@ class EMD2:
 		return table
 
 	# extraction function to calculate f value
-	def extraction_function(pixels: list[int], basis: dict, n: int):
-		w = 4 if n < 3 else 8 + 5 * (n-3)
+	def extraction_function(self, pixels: list[int], basis: dict, n: int):
 		f = 0
 		for i in range(n):
 			f = f + int(pixels[i]) * basis[i]
-		return f % (2*w+1)
+		return f % (2*self.W+1)
 
-	def EMD_2_embed(n: int, pixels: list[int], basis: dict, d: int) -> list[int]:
-		f = EMD2.extraction_function(pixels, basis, n)
-		return
+	def EMD_2_embed(self, n: int, pixels: list[int], d: int) -> list[int]:
+		pixels = pixels.astype(np.int16)
+		f = EMD2.extraction_function(self, pixels, self.basis, n)
+		coeff = self.table[(d-f) % (2*self.W+1)]
+		new_pixels = pixels + np.array(coeff)
+		if np.any(new_pixels < 0) or np.any(new_pixels > 255):
+			return EMD2.EMD_2_embed(self, n, pixels - np.array(coeff), d)
+		return new_pixels.astype(np.uint8)
 
 	def encode(self, img_path: str, output_path: str, text: str):
 		n = self.n
@@ -168,17 +177,12 @@ class EMD2:
 		digits = utils.bits_to_digits(data, 2*W+1, L, K)
 		if len(digits) * n > len(flat_img): # check if too large
 			raise ValueError("Message too large.")
-		basis = self.get_basis()
-		table = self.prepare_EMD2_table()
+		
 		img_idx = 0
 		for i in range(len(digits)):
 			d = digits[i]
-			pixels = flat_img[img_idx : img_idx+n].astype(int)
-			f = EMD2.extraction_function(pixels, basis, n)
-			coeff = table[(d-f) % (2*W+1)]
-			for p, c in enumerate(coeff):
-				pixels[p]+=c
-			flat_img[img_idx : img_idx+n] = pixels.astype(np.uint8)
+			pixels = flat_img[img_idx : img_idx+n]
+			flat_img[img_idx : img_idx+n] = EMD2.EMD_2_embed(self, n, pixels, d)
 			img_idx += n
 		cv2.imwrite(output_path, img)
 		return
@@ -198,7 +202,7 @@ class EMD2:
 			pixels = flat_img[i:i+n]
 			if len(pixels) < n:
 				break
-			f = EMD2.extraction_function(pixels, basis, n)
+			f = EMD2.extraction_function(self, pixels, basis, n)
 			digits.append(f)
 		bitstream = utils.digits_to_bits(digits, 2*W+1, L, K)
 		payload = utils.bin_to_bytes(bitstream)
@@ -206,6 +210,8 @@ class EMD2:
 
 class TwoEMD:
 	def __init__(self, n_list: list[int], K: int):
+		if len(n_list) != 2 or any(n <= 0 for n in n_list):
+			raise ValueError("n_list must contain two positive integers.")
 		self.n1 = n_list[0]
 		self.n2 = n_list[1]
 		self.n = self.n1 + self.n2
@@ -271,10 +277,11 @@ class TwoEMD:
 class TurtleShell:
 	def __init__(self):
 		self.table = TurtleShell.prepare_matrix()
-		self.shells = TurtleShell.prepare_shells()
+		# stored in sets, so easier to brute force for later
+		self.shells = [set(shell) for shell in TurtleShell.prepare_shells()]
 		return
 
-	def prepare_matrix():
+	def prepare_matrix() -> list[list[int]]:
 		table = [[0 for _ in range(256)] for _ in range(256)]
 		for i in range(256):
 			for j in range(256):
@@ -284,7 +291,7 @@ class TurtleShell:
 					table[i][j] = (table[i][j-1] + 1) % 8
 		return table
 
-	def prepare_shells():
+	def prepare_shells() -> list[list[tuple]]:
 		shell_list = []
 		for i in range(127):
 			for j in range(127):
@@ -293,16 +300,18 @@ class TurtleShell:
 				shell_list.append([(cj,ci), (cj+1,ci-1), (cj+1,ci), (cj+1,ci+1), (cj+2,ci-1), (cj+2,ci), (cj+2,ci+1), (cj+3,ci)])
 		return shell_list
 
-	def TS_embed(self, pixels, digit):
-		p1, p2 = pixels[1], pixels[0]
-		G = [sublist for sublist in self.shells if (p1, p2) in sublist]
+	def TS_embed(self, pixels: list[int], d: int) -> list[int]:
+		p1, p2 = pixels[1].astype(np.int16), pixels[0].astype(np.int16)
+		G = [shell for shell in self.shells if (p1, p2) in shell]
 		if not G:
 			i = (p1 // 3) * 3
 			j = (p2 // 3) * 3
 			G = [[(x, y) for y in range(i, i+3) for x in range(j, j+3)]]
 		G_set = set.union(*map(set,G))
-		candidates = [(x, y) for x, y in G_set if self.table[x][y] == digit]
-		return min(candidates, key=lambda p: math.dist((p1, p2), p))
+		# brute force find all candidates
+		candidates = [(x, y) for x, y in G_set if self.table[x][y] == d]
+		best = min(candidates, key=lambda p: (p[0] - p1)**2 + (p[1] - p2)**2)
+		return np.array([best[1], best[0]], dtype=np.uint8)
 	
 	def encode(self, img_path: str, output_path: str, text: str):
 		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
@@ -333,7 +342,7 @@ class TurtleShell:
 			pixels = flat_img[i:i+2]
 			if len(pixels) < 2:
 				break
-			f = self.table[pixels[0]][pixels[1]]
+			f = self.table[pixels[1]][pixels[0]]
 			digits.append(f)
 		bitstream = utils.digits_to_bits(digits, 8, 3, 1)
 		payload = utils.bin_to_bytes(bitstream)
@@ -341,8 +350,41 @@ class TurtleShell:
 
 #  N-Dimensional Mini-Sudoku Matrix
 class NMSM:
-	def __init__(self):
-		return
+	def __init__(self, n: int, seed: int):
+		self.n = n
+		self.seed = seed
+		self.M = self.prepare_matrix()
+
+	def prepare_matrix(self):
+		pass
+
+	def find_target_position(self, block, target):
+		pass
+	
+	def range_locator(this, p: int, d: int) -> list[int]:
+		DELTA = [
+			[0, -1, -2, 1],
+			[-2, 1, 0, -1]
+		]
+		if p == 0:
+			start = 0 if d == 0 else 2
+		elif p == 255:
+			start = 252 if d == 0 else 254
+		else:
+			start = p + this.DELTA[d][p % 4]
+		return [start, start + 1]
+
+	def NMSM_embed(self, pixels, secret_bits):
+		pass
+
+	def extract(self, pixels):
+		pass
+
+	def encode(self, img_path, output_path, text):
+		pass
+
+	def decode(self, img_path):
+		pass
 
 # Extended Squared Magic Matrix
 class ESMM:
@@ -354,15 +396,15 @@ class GEMD:
 	def __init__(self, n: int, K: int):
 		self.n = n
 		self.K = K
-		self.L = math.floor(K * math.log2(2*n+1))
+		self.L = math.floor(K * (n+1))
 		return
 
 	# extraction function to calculate f value
 	def extraction_function(pixels: list[int], n: int) -> int:
 		f = 0
 		for i in range(n):
-			f = f + int(pixels[i]) * (2^i - 1)
-		return f % (2^(n+1))
+			f = f + int(pixels[i]) * (2**i - 1)
+		return f % (2**(n+1))
 
 	def GEMD_embed(n: int, pixels: list[int], d: int) -> list[int]:
 		f = GEMD.extraction_function(pixels, n)
@@ -379,7 +421,7 @@ class GEMD:
 		flat_img = img.ravel() # flatten
 		payload = utils.pack_message(text) # prepare data
 		data = utils.bytes_to_bin(payload)
-		digits = utils.bits_to_digits(data, 2^(n+1), L, K)
+		digits = utils.bits_to_digits(data, 2**(n+1), L, K)
 		if len(digits) * n > len(flat_img): # check if too large
 			raise ValueError("Message too large.")
 		img_idx = 0
@@ -406,6 +448,6 @@ class GEMD:
 				break
 			f = GEMD.extraction_function(pixels, n)
 			digits.append(f)
-		bitstream = utils.digits_to_bits(digits, 2^(n+1), L, K)
+		bitstream = utils.digits_to_bits(digits, 2**(n+1), L, K)
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
