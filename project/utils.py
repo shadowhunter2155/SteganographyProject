@@ -7,7 +7,11 @@ def pack_message(text: str) -> bytes:
 	return length + data
 
 def unpack_message(payload: bytes) -> str:
+	if len(payload) < 4:
+		raise ValueError("Payload is too short.")
 	length = int.from_bytes(payload[:4], "big")
+	if len(payload) < 4 + length:
+		raise ValueError("Incomplete payload.")
 	return payload[4:4+length].decode("utf-8")
 
 
@@ -20,7 +24,7 @@ def bin_to_bytes(binary: str) -> bytes:
 
 
 # bitstream <-> m-ary digits
-# L bits; K digits
+# L bits, K digits
 def bits_to_digits(bitstream: str, base: int, L: int, K: int) -> list[int]:
 	if not bitstream: # empty
 		return [] 

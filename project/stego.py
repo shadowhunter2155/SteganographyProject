@@ -28,7 +28,7 @@ class LSB:
 		binary = "".join(map(str, flat_img))
 		header = utils.bin_to_bytes(binary[:32]) # extract header first
 		length = int.from_bytes(header, "big")
-		if length > flat_img.size - 32: # check if too large
+		if length > (flat_img.size - 32) // 8: # check if too large
 			raise ValueError("Invalid message length.")
 		# start extracting text
 		total_bits = (4 + length) * 8
@@ -52,25 +52,22 @@ class EMD:
 		for i in range(n):
 			f = f + int(pixels[i]) * (i + 1)
 		return f % (2*n+1)
-
+	
 	def EMD_embed(n: int, pixels: list[int], d: int) -> list[int]:
 		f = EMD.extraction_function(pixels, n)
-		if d != f:
-			s = (d-f) % (2*n+1)
-			if s <= n:
-				p = pixels[s - 1]
-				if p == 255: # check is able to add 1
-					pixels[s - 1] -= 1
-					pixels = EMD.EMD_enbed(n, pixels, d)
-				else:
-					pixels[s - 1] += 1
-			else:
-				p = pixels[2*n - s]
-				if p == 0: # check is able to minus 1
-					pixels[2*n - s] += 1
-					pixels = EMD.EMD_enbed(n, pixels, d)
-				else:
-					pixels[2*n - s] -= 1
+		if d == f:
+			return pixels
+		s = (d-f) % (2*n+1)
+		if s <= n:
+			idx = s - 1
+			delta = 1
+		else:
+			idx = 2*n - s
+			delta = -1
+		if pixels[idx]+delta < 0 or pixels[idx]+delta > 255:
+			pixels[idx] -= delta
+			return EMD.EMD_embed(n, pixels, d)
+		pixels[idx] += delta
 		return pixels
 
 	def encode(self, img_path: str, output_path: str, text: str):
@@ -152,6 +149,10 @@ class EMD2:
 		for i in range(n):
 			f = f + int(pixels[i]) * basis[i]
 		return f % (2*w+1)
+
+	def EMD_2_embed(n: int, pixels: list[int], basis: dict, d: int) -> list[int]:
+		f = EMD2.extraction_function(pixels, basis, n)
+		return
 
 	def encode(self, img_path: str, output_path: str, text: str):
 		n = self.n
@@ -338,7 +339,17 @@ class TurtleShell:
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
 
-# GEMD
+#  N-Dimensional Mini-Sudoku Matrix
+class NMSM:
+	def __init__(self):
+		return
+
+# Extended Squared Magic Matrix
+class ESMM:
+	def __init__(self):
+		return
+
+# Generalized EMD
 class GEMD:
 	def __init__(self, n: int, K: int):
 		self.n = n
@@ -354,23 +365,8 @@ class GEMD:
 		return f % (2^(n+1))
 
 	def GEMD_embed(n: int, pixels: list[int], d: int) -> list[int]:
-		f = EMD.extraction_function(pixels, n)
-		if d != f:
-			s = (d-f) % (2*n+1)
-			if s <= n:
-				p = pixels[s - 1]
-				if p == 255: # check is able to add 1
-					pixels[s - 1] -= 1
-					pixels = EMD.EMD_enbed(n, pixels, d)
-				else:
-					pixels[s - 1] += 1
-			else:
-				p = pixels[2*n - s]
-				if p == 0: # check is able to minus 1
-					pixels[2*n - s] += 1
-					pixels = EMD.EMD_enbed(n, pixels, d)
-				else:
-					pixels[2*n - s] -= 1
+		f = GEMD.extraction_function(pixels, n)
+		
 		return pixels
 
 	def encode(self, img_path: str, output_path: str, text: str):
@@ -383,7 +379,7 @@ class GEMD:
 		flat_img = img.ravel() # flatten
 		payload = utils.pack_message(text) # prepare data
 		data = utils.bytes_to_bin(payload)
-		digits = utils.bits_to_digits(data, 2*n+1, L, K)
+		digits = utils.bits_to_digits(data, 2^(n+1), L, K)
 		if len(digits) * n > len(flat_img): # check if too large
 			raise ValueError("Message too large.")
 		img_idx = 0
@@ -408,8 +404,8 @@ class GEMD:
 			pixels = flat_img[i:i+n]
 			if len(pixels) < n:
 				break
-			f = EMD.extraction_function(pixels, n)
+			f = GEMD.extraction_function(pixels, n)
 			digits.append(f)
-		bitstream = utils.digits_to_bits(digits, 2*n+1, L, K)
+		bitstream = utils.digits_to_bits(digits, 2^(n+1), L, K)
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
