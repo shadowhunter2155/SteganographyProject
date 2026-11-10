@@ -300,7 +300,8 @@ class TurtleShell:
 		return shell_list
 
 	def TS_embed(self, pixels: list[int], d: int) -> list[int]:
-		p1, p2 = pixels[1].astype(np.int16), pixels[0].astype(np.int16)
+		pixels = pixels.astype(np.int16)
+		p1, p2 = pixels[1], pixels[0]
 		G = [shell for shell in self.shells if (p1, p2) in shell]
 		if not G:
 			i = (p1 // 3) * 3
@@ -446,11 +447,17 @@ class ESMM:
 		return
 
 	def prepare_matrix():
-		r = np.arange(256)[:, None] % 9
-		c = np.arange(256)[None, :] % 9
-		base = (r // 3 * 3 + c // 3) * 9
-		matrix = base + r % 3 * 3 + c % 3
-		return matrix
+		r = np.arange(256)[:, None]
+		c = np.arange(256)[None, :]
+		block = (r // 3) * 3 + (c // 3)
+		position = (r % 3) * 3 + (c % 3)
+		matrix = (block * 9 + position) % 81
+		return matrix.astype(np.uint8)
+
+	def ESMM_embed(self, pixels: list[int], d: int) -> list[int]:
+		pixels = pixels.astype(np.int16)
+		
+		return
 
 	def encode(self, img_path, output_path, text):
 		return
