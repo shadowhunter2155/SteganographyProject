@@ -454,15 +454,52 @@ class ESMM:
 		matrix = (block * 9 + position) % 81
 		return matrix.astype(np.uint8)
 
+	def get_center(pixel: np.uint8):
+		if pixel < 4:
+			return 4
+		elif pixel < 251:
+			return pixel
+		return 251
+
 	def ESMM_embed(self, pixels: list[int], d: int) -> list[int]:
 		pixels = pixels.astype(np.int16)
 		
 		return
 
-	def encode(self, img_path, output_path, text):
+	def encode(self, img_path: str, output_path: str, text: str):
+		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		if img is None:
+			raise FileNotFoundError(img_path)
+		flat_img = img.ravel() # flatten
+		payload = utils.pack_message(text) # prepare data
+		data = utils.bytes_to_bin(payload)
+		digits = utils.bits_to_digits(data, 8, 3, 1)
+		if len(digits) * 2 > len(flat_img): # check if too large
+			raise ValueError("Message too large.")
+		img_idx = 0
+		for i in range(len(digits)):
+			d = digits[i]
+			pixels = flat_img[img_idx : img_idx+2]
+			flat_img[img_idx : img_idx+2] = self.ESMM_embed(pixels, d)
+			img_idx += 2
+		cv2.imwrite(output_path, img)
 		return
-	def decode(self, img_path):
-		return
+
+	def decode(self, img_path: str):
+		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		if img is None:
+			raise FileNotFoundError(img_path)
+		flat_img = img.ravel() # flatten
+		digits = []
+		for i in range(0, len(flat_img), 2):
+			pixels = flat_img[i:i+2]
+			if len(pixels) < 2:
+				break
+			f = self.table[pixels[1]][pixels[0]]
+			digits.append(f)
+		bitstream = utils.digits_to_bits(digits, 8, 3, 1)
+		payload = utils.bin_to_bytes(bitstream)
+		return utils.unpack_message(payload)
 
 # Generalized EMD
 class GEMD:
