@@ -3,6 +3,7 @@ import cv2
 import math
 import numpy as np
 from itertools import product
+#TODO: globalize the repeated lines for all encode and decode functions
 
 # Least Significant Bit
 class LSB:
@@ -446,7 +447,7 @@ class ESMM:
 		self.table = ESMM.prepare_matrix()
 		return
 
-	def prepare_matrix():
+	def prepare_matrix() -> list[int]:
 		r = np.arange(256)[:, None]
 		c = np.arange(256)[None, :]
 		block = (r // 3) * 3 + (c // 3)
@@ -466,9 +467,11 @@ class ESMM:
 		p1, p2 = pixels[1], pixels[0]
 		ch = ESMM.get_center(p1)
 		cv = ESMM.get_center(p2)
-		candidate = self.table[cv-4:cv+5, ch-4:ch+5]
-		target = [x for x in candidate if self.table[x] == d]
-		return target
+		for i in range(cv-4, cv+5):
+			for j in range(ch-4, ch+5):
+				if self.table[j][i] == d:
+					return np.array([i, j], dtype=np.uint8)
+		raise RuntimeError("No matching element found.")
 
 	def encode(self, img_path: str, output_path: str, text: str):
 		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
@@ -478,11 +481,10 @@ class ESMM:
 		payload = utils.pack_message(text) # prepare data
 		data = utils.bytes_to_bin(payload)
 		digits = utils.bits_to_digits(data, 8, 3, 1)
-		if len(digits) * 2 > len(flat_img): # check if too large
+		if len(digits) > len(flat_img): # check if too large
 			raise ValueError("Message too large.")
 		img_idx = 0
-		for i in range(len(digits)):
-			d = digits[i]
+		for d in digits:
 			pixels = flat_img[img_idx : img_idx+2]
 			flat_img[img_idx : img_idx+2] = self.ESMM_embed(pixels, d)
 			img_idx += 2
