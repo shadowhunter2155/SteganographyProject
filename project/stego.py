@@ -463,8 +463,12 @@ class ESMM:
 
 	def ESMM_embed(self, pixels: list[int], d: int) -> list[int]:
 		pixels = pixels.astype(np.int16)
-		
-		return
+		p1, p2 = pixels[1], pixels[0]
+		ch = ESMM.get_center(p1)
+		cv = ESMM.get_center(p2)
+		candidate = self.table[cv-4:cv+5, ch-4:ch+5]
+		target = [x for x in candidate if self.table[x] == d]
+		return target
 
 	def encode(self, img_path: str, output_path: str, text: str):
 		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
