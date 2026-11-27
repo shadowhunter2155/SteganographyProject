@@ -5,10 +5,19 @@ import numpy as np
 from itertools import product
 #TODO: globalize the repeated lines for all encode and decode functions
 
+# Turn text string into m-ary digit list, with every L bits into K digits
+def text_to_digitstream(text: str, m_ary: int, L: int, K: int) -> list[int]:
+	payload = utils.pack_message(text)
+	data = utils.bytes_to_bin(payload)
+	if m_ary == 2:
+		return data
+	return utils.bits_to_digits(data, m_ary, L, K)
+
+
 # Least Significant Bit
 class LSB:
 	def encode(img_path: str, output_path: str,  text: str):
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -22,7 +31,7 @@ class LSB:
 		return
 
 	def decode(img_path: str):
-		img = cv2.imread(img_path)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() & 1 # flatten, get lsb
@@ -76,7 +85,7 @@ class EMD:
 		n = self.n
 		K = self.K
 		L = self.L
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -98,7 +107,7 @@ class EMD:
 		n = self.n
 		K = self.K
 		L = self.L
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -169,7 +178,7 @@ class EMD2:
 		K = self.K
 		L = self.L
 		W = self.W
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -193,7 +202,7 @@ class EMD2:
 		K = self.K
 		L = self.L
 		W = self.W
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -227,7 +236,7 @@ class TwoEMD:
 		base = self.base
 		K = self.K
 		L = self.L
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -256,7 +265,7 @@ class TwoEMD:
 		base = self.base
 		K = self.K
 		L = self.L
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -315,7 +324,7 @@ class TurtleShell:
 		return np.array([best[1], best[0]], dtype=np.uint8)
 	
 	def encode(self, img_path: str, output_path: str, text: str):
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -334,7 +343,7 @@ class TurtleShell:
 		return
 
 	def decode(self, img_path: str):
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -409,7 +418,7 @@ class NMSM:
 
 	def encode(self, img_path, output_path, text):
 		n = self.n
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -428,7 +437,7 @@ class NMSM:
 
 	def decode(self, img_path):
 		n = self.n
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -474,7 +483,7 @@ class ESMM:
 		raise RuntimeError("No matching element found.")
 
 	def encode(self, img_path: str, output_path: str, text: str):
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -492,7 +501,7 @@ class ESMM:
 		return
 
 	def decode(self, img_path: str):
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -519,19 +528,48 @@ class GEMD:
 	def extraction_function(pixels: list[int], n: int) -> int:
 		f = 0
 		for i in range(n):
-			f = f + int(pixels[i]) * (2**i - 1)
+			f = f + int(pixels[i]) * (2**(i+1) - 1)
 		return f % (2**(n+1))
 
 	def GEMD_embed(n: int, pixels: list[int], d: int) -> list[int]:
+		pixels = pixels.astype(np.int16)
 		f = GEMD.extraction_function(pixels, n)
-		
-		return pixels
+		if d == f:
+			return pixels.astype(np.uint8)
+		s = (d-f) % (2**(n+1))
+		delta = [0 for _ in pixels]
+
+		if s == 2**n:
+			delta[0] += 1
+			delta[n-1] += 1
+		elif s < 2**n:
+			for i in range(n, 0, -1):
+				bit_i = (s>>i) & 1
+				bit_prev = (s>>(i-1)) & 1
+				if bit_i == 0 and bit_prev == 1:
+					delta[i-1] += 1
+				elif bit_i == 1 and bit_prev == 0:
+					delta[i-1] -= 1
+		else:
+			inverse_s = (2**(n+1)) - s
+			for i in range(n, 0, -1):
+				bit_i = (inverse_s>>i) & 1
+				bit_prev = (inverse_s>>(i-1)) & 1
+				if bit_i == 0 and bit_prev == 1:
+					delta[i-1] -= 1
+				elif bit_i == 1 and bit_prev == 0:
+					delta[i-1] += 1
+
+		new_pixels = pixels + delta # Check pixel range
+		if np.any(new_pixels < 0) or np.any(new_pixels > 255):
+			return GEMD.GEMD_embed(n, pixels - delta, d)
+		return new_pixels.astype(np.uint8)
 
 	def encode(self, img_path: str, output_path: str, text: str):
 		n = self.n
 		K = self.K
 		L = self.L
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
@@ -553,7 +591,7 @@ class GEMD:
 		n = self.n
 		K = self.K
 		L = self.L
-		img = cv2.imread(img_path, cv2.IMREAD_COLOR)
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
 		flat_img = img.ravel() # flatten
