@@ -3,16 +3,6 @@ import cv2
 import math
 import numpy as np
 from itertools import product
-#TODO: globalize the repeated lines for all encode and decode functions
-
-# Turn text string into m-ary digit list, with every L bits into K digits
-def text_to_digitstream(text: str, m_ary: int, L: int, K: int) -> list[int]:
-	payload = utils.pack_message(text)
-	data = utils.bytes_to_bin(payload)
-	if m_ary == 2:
-		return data
-	return utils.bits_to_digits(data, m_ary, L, K)
-
 
 # Least Significant Bit
 class LSB:
@@ -82,9 +72,7 @@ class EMD:
 		return pixels.astype(np.uint8)
 
 	def encode(self, img_path: str, output_path: str, text: str):
-		n = self.n
-		K = self.K
-		L = self.L
+		n, K, L = self.n, self.K, self.L
 		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None:
 			raise FileNotFoundError(img_path)
@@ -122,7 +110,7 @@ class EMD:
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
 
-# Improved Exploiting Modiﬁcation Direction
+# Improved Exploiting Modiﬁcation Direction (EMD-2 and 2-EMD)
 class EMD2:
 	def __init__(self, n: int, K: int):
 		if n < 2:
@@ -282,7 +270,7 @@ class TwoEMD:
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
 
-# Turtle Shell Based data hiding
+# Turtle Shell Based data hiding (TS Matrix)
 class TurtleShell:
 	def __init__(self):
 		self.table = TurtleShell.prepare_matrix()
@@ -358,7 +346,7 @@ class TurtleShell:
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
 
-#  N-Dimensional Mini-Sudoku Matrix
+# N-Dimensional Mini-Sudoku Matrix
 class NMSM:
 	DELTA = [
 		[0, -1, -2, 1],
@@ -516,7 +504,7 @@ class ESMM:
 		payload = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)
 
-# Generalized EMD
+# Generalized EMD (EMD-n)
 class GEMD:
 	def __init__(self, n: int, K: int):
 		self.n = n
@@ -604,4 +592,77 @@ class GEMD:
 			digits.append(f)
 		bitstream = utils.digits_to_bits(digits, 2**(n+1), L, K)
 		payload = utils.bin_to_bytes(bitstream)
+		return utils.unpack_message(payload)
+
+# Enhanced GEMD (K-GEMD / K-EMD-n)
+# split pixels into K groups, then GEMD each group
+class Enhanced_GEMD:
+	def __init__(self, n_list: list[int], K: int):
+		self.n_list = n_list
+		self.n = sum(n_list)
+		self.k = len(n_list)
+		self.K = K
+		self.bases = [2**(n_i+1) for n_i in self.n_list]
+		self.base = 1
+		for b in self.bases:
+			self.base *= b
+		self.L = math.floor(K * math.log2(self.base))
+		pass
+
+	def _split(self, d: int) -> list[int]:
+		f = [0] * self.k
+		rem = int(d)
+		for i in range(self.k - 1, 0, -1):
+			f[i] = rem % self.bases[i]
+			rem //= self.bases[i]
+		f[0] = rem
+		return f
+	
+	def _merge(self, f: list[int]) -> int:
+		d = f[0]
+		for i in range(1, self.k):
+			d = d * self.bases[i] + f[i]
+		return d
+
+	def encode(self, img_path: str, output_path: str, text: str):
+		n, K, L = self.n, self.K, self.L
+		base, n_list = self.base, self.n_list
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
+		if img is None:
+			raise FileNotFoundError(img_path)
+		flat_img = img.ravel()
+		payload = utils.pack_message(text)
+		data    = utils.bytes_to_bin(payload)
+		digits  = utils.bits_to_digits(data, base, L, K)
+		if len(digits) * n > len(flat_img):
+			raise ValueError("Message too large.")
+		img_idx = 0
+		for d in digits:
+			f = self._split(d)
+			offset = 0
+			for i, n_i in enumerate(n_list):
+				pixels = flat_img[img_idx + offset : img_idx + offset + n_i]
+				flat_img[img_idx + offset : img_idx + offset + n_i] = \
+					GEMD.GEMD_embed(n_i, pixels, f[i])
+				offset += n_i
+			img_idx += n
+		cv2.imwrite(output_path, img)
+
+	def decode(self, img_path: str):
+		n, K, L = self.n, self.K, self.L
+		base, n_list = self.base, self.n_list
+		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
+		if img is None:
+			raise FileNotFoundError(img_path)
+		flat_img = img.ravel()
+		digits = []
+		for i in range(0, len(flat_img) - n + 1, n):
+			pixels = flat_img[i:i + n]
+			f, offset = [], 0
+			for n_i in n_list:
+				f.append(GEMD.extraction_function(pixels[offset:offset + n_i], n_i))
+				offset += n_i
+			digits.append(self._merge(f))
+		bitstream = utils.digits_to_bits(digits, base, L, K)
+		payload   = utils.bin_to_bytes(bitstream)
 		return utils.unpack_message(payload)

@@ -11,7 +11,8 @@ output_img = "out.png"
 # test = stego.TurtleShell()
 # test = stego.NMSM(n=4)
 # test = stego.ESMM()
-test = stego.GEMD(n=3, K=2)
+# test = stego.GEMD(n=3, K=2)
+test = stego.Enhanced_GEMD([2, 2, 3], 2)
 
 test.encode(src+input_img, src+output_img, text)
 print(test.decode(src+output_img))

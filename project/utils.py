@@ -51,3 +51,14 @@ def digits_to_bits(digits: list[int], m: int, L: int, K: int) -> str:
 			value = value * m + d
 		bitstream += format(value, f'0{L}b')
 	return bitstream
+
+
+#TODO: globalize the repeated lines for all encode and decode functions
+
+# Turn text string into m-ary digit list, with every L bits into K digits
+def text_to_digitstream(text: str, m_ary: int, L: int, K: int) -> list[int]:
+	payload = pack_message(text)
+	data = bytes_to_bin(payload)
+	if m_ary == 2:
+		return data
+	return bits_to_digits(data, m_ary, L, K)
