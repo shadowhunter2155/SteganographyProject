@@ -1,4 +1,4 @@
-import project.stego as stego
+from . import stego
 src = "project/test_image/"
 text = "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. 機會稍縱即逝。機會稍縱即逝。機會稍縱即逝。"
 input_img = "image2.png"
