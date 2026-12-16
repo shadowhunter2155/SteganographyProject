@@ -1,4 +1,4 @@
-import project.utils as utils
+from . import utils, RScode
 import cv2
 import math
 import numpy as np
@@ -28,13 +28,20 @@ class StegoBase(ABC):
 	@abstractmethod
 	def extract_group(self, pixels: np.ndarray) -> int: pass
 
-	def encode(self, img_path, output_path, text):
+	def encode(self, img_path, output_path, text, rs_codec=None):
 		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None: raise FileNotFoundError(img_path)
 		flat_img = img.ravel()
 		payload = utils.pack_message(text)
 		data    = utils.bytes_to_bin(payload)
 		digits  = utils.bits_to_digits(data, self.radix, self.L, self.K)
+
+		# RS encoding
+		if rs_codec is not None:
+			if rs_codec.radix != self.radix:
+				raise ValueError("RS radix mismatch.")
+			digits = rs_codec.encode_frame(digits)
+
 		n = self.group_size
 		if len(digits) * n > flat_img.size:
 			raise ValueError("Message too large.")
@@ -43,14 +50,21 @@ class StegoBase(ABC):
 			flat_img[s:s+n] = self.embed_group(flat_img[s:s+n], int(d))
 		cv2.imwrite(output_path, img)
 
-	def decode(self, img_path):
+	def decode(self, img_path, rs_codec: RScode.RSCodec=None):
 		img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
 		if img is None: raise FileNotFoundError(img_path)
 		flat_img = img.ravel()
 		n = self.group_size
 		digits = [self.extract_group(flat_img[i:i+n])
 				for i in range(0, len(flat_img) - n + 1, n)]
-		bits    = utils.digits_to_bits(digits, self.radix, self.L, self.K)
+
+		# RS decode
+		if rs_codec is not None:
+			if rs_codec.radix != self.radix:
+				raise ValueError("RS radix mismatch.")
+			digits = rs_codec.decode_frame(digits)
+
+		bits = utils.digits_to_bits(digits, self.radix, self.L, self.K)
 		return utils.unpack_message(utils.bin_to_bytes(bits))
 
 
